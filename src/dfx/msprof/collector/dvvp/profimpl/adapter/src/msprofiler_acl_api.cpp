@@ -190,6 +190,7 @@ aclError ProfFinalize(ProfType type)
     // Not initialized (e.g. called after a previous aclprofFinalize): finalize is a no-op, return
     // success. Use IsInited() first so no misleading error log is printed by the precheck.
     if (!ProfAclMgr::instance()->IsInited()) {
+        g_isRepeatInvoking = false;
         MSPROF_LOGI("Profiling is not initialized, aclprofFinalize returns success directly.");
         return ACL_SUCCESS;
     }
@@ -201,6 +202,10 @@ aclError ProfFinalize(ProfType type)
     MSPROF_LOGI("Allocate config of profiling finalize");
     ret = Analysis::Dvvp::ProfilerCommon::CommandHandleProfFinalize();
     RETURN_IF_NOT_SUCCESS(ret);
+    // CommandHandleProfFinalize has already stopped the reporters and notified the modules, so the
+    // session is over even if ProfAclFinalize fails afterwards; clear the repeat-start marker here
+    // to stay aligned with ProfStop.
+    g_isRepeatInvoking = false;
 
     Msprof::Engine::FlushAllModule();
 
@@ -407,14 +412,15 @@ aclError ProfStart(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
     }
     if (g_isRepeatInvoking) {
         return ProfAclMgr::instance()->CheckConfigConsistency(static_cast<const MsprofConfig*>(&cfg), "start");
-    } else {
-        g_isRepeatInvoking = true;
     }
 
     aclRet = ApplyStartConfig(cfg, devIds);
     if (aclRet != ACL_SUCCESS) {
         return aclRet;
     }
+    // Mark the session as started only after start succeeded, otherwise a retry after a failed
+    // start would be treated as a repeated invocation and return success without starting.
+    g_isRepeatInvoking = true;
 
     MSPROF_LOGI(
         "Acl has been allocated start profiling config, successfully execute %s%s", g_subscribeTypeMap[type].c_str(),
@@ -424,14 +430,13 @@ aclError ProfStart(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
 
 aclError ProfStop(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
 {
-    {
-        // Not initialized (e.g. called after aclprofFinalize): stop is a no-op, return success.
-        // Use IsInited() instead of ProfStopPrecheck() so no misleading error log is printed.
-        std::lock_guard<std::mutex> lock(g_profMutex);
-        if (!ProfAclMgr::instance()->IsInited()) {
-            MSPROF_LOGI("Profiling is not initialized, aclprofStop returns success directly.");
-            return ACL_SUCCESS;
-        }
+    std::lock_guard<std::mutex> lock(g_profMutex);
+    // Not initialized (e.g. called after aclprofFinalize): stop is a no-op, return success.
+    // Use IsInited() instead of ProfStopPrecheck() so no misleading error log is printed.
+    if (!ProfAclMgr::instance()->IsInited()) {
+        g_isRepeatInvoking = false;
+        MSPROF_LOGI("Profiling is not initialized, aclprofStop returns success directly.");
+        return ACL_SUCCESS;
     }
 
     PROF_CONFIG_CONST_PTR config = profilerConfig;
@@ -443,7 +448,10 @@ aclError ProfStop(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
             MSPROF_LOGE("[aclprofStop]Fail to get current config.");
             return ACL_ERROR_PROFILING_FAILURE;
         }
+        // Keep the snapshot check and the marker reset in the same critical section as ProfStart,
+        // otherwise a concurrent start that succeeds after the snapshot would have its marker cleared.
         if (config->devNums == 0) {
+            g_isRepeatInvoking = false;
             return ACL_SUCCESS;
         }
     }
@@ -463,7 +471,6 @@ aclError ProfStop(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
     }
 
     MSPROF_LOGI("Start to execute %s%s", g_subscribeTypeMap[type].c_str(), __func__);
-    std::lock_guard<std::mutex> lock(g_profMutex);
 
     const int32_t ret = Analysis::Dvvp::ProfilerCommon::ProfConfigStop(
         static_cast<uint32_t>(ProfConfigType::PROF_CONFIG_ACL_API), static_cast<const void*>(&cfg), sizeof(cfg));
@@ -471,11 +478,13 @@ aclError ProfStop(ProfType type, PROF_CONFIG_CONST_PTR profilerConfig)
         MSPROF_LOGE("Stop profiling failed, ret: %d", ret);
         return ret;
     }
+    // ProfConfigStop already stopped the device tasks; clear the repeat-start marker before stopping
+    // reporters so a failed StopReporters does not leave a stale marker that skips the next start.
+    g_isRepeatInvoking = false;
     FUNRET_CHECK_EXPR_ACTION(
         ProfReporterMgr::GetInstance().StopReporters() != PROFILING_SUCCESS, return ACL_ERROR_PROFILING_FAILURE,
         "Failed to stop reporters.");
 
-    g_isRepeatInvoking = false;
     MSPROF_LOGI(
         "Acl has been allocated stop config, successfully execute %s%s", g_subscribeTypeMap[type].c_str(), __func__);
     return ACL_SUCCESS;

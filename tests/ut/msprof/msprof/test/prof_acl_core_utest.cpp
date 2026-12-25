@@ -8473,3 +8473,220 @@ TEST_F(MSPROF_ACL_CORE_UTEST, ProfAclMgrSubscribeInfoHelpers)
     mgr.UpdateSubscribeInfo("", 0, &config);
     mgr.subscribeInfos_.clear();
 }
+
+namespace {
+int g_profConfigStartCalls = 0;
+int32_t ProfConfigStartFailFirstStub(uint32_t, const void*, uint32_t)
+{
+    ++g_profConfigStartCalls;
+    return (g_profConfigStartCalls == 1) ? ACL_ERROR_PROFILING_FAILURE : ACL_SUCCESS;
+}
+int32_t ProfConfigStartAlwaysOkStub(uint32_t, const void*, uint32_t)
+{
+    ++g_profConfigStartCalls;
+    return ACL_SUCCESS;
+}
+
+ProfConfig MakeRepeatMarkerTestConfig()
+{
+    ProfConfig config{};
+    config.devNums = 1;
+    config.devIdList[0] = 0;
+    config.aicoreMetrics = PROF_AICORE_ARITHMETIC_UTILIZATION;
+    config.dataTypeConfig = ACL_PROF_TASK_TIME;
+    return config;
+}
+
+// Clear the process-wide repeat-start marker through the public not-inited stop path so each case
+// is independent of the marker state left by earlier cases and by its own start calls.
+void ResetRepeatStartMarker(const ProfConfig& config)
+{
+    GlobalMockObject::verify();
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(false));
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStop(ACL_API_TYPE, &config));
+    GlobalMockObject::verify();
+}
+
+void MockStartPrecheckAndConfigStartOk()
+{
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfStartPrecheck).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsProfWarmup).stubs().will(returnValue(false));
+    MOCKER(&Analysis::Dvvp::ProfilerCommon::ProfConfigStart).stubs().will(invoke(ProfConfigStartAlwaysOkStub));
+}
+} // namespace
+
+// A failed ProfStart must not be remembered as a started session: retrying with the same config
+// has to run the start path again instead of being short-circuited as a repeated invocation.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfStart_RetryAfterFailureStartsAgain)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfStartPrecheck).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsProfWarmup).stubs().will(returnValue(false));
+    MOCKER(&Analysis::Dvvp::ProfilerCommon::ProfConfigStart).stubs().will(invoke(ProfConfigStartFailFirstStub));
+
+    EXPECT_EQ(ACL_ERROR_PROFILING_FAILURE, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// aclprofStop on a not-inited session (IsInited == false) must also clear the repeat-start marker.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfStop_NotInited_ClearsRepeatStartMarker)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(false));
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStop(ACL_API_TYPE, &config));
+    GlobalMockObject::verify();
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// aclprofStop(nullptr) with no running devices returns early; it must still clear the marker.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfStop_NoRunningDevices_ClearsRepeatStartMarker)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    // Let the real ProfGetCurrentConfig build the config (it is released by ProfStop's unique_ptr);
+    // an empty running-device list makes it report devNums == 0.
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(true));
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::GetRunningDevices).stubs();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStop(ACL_API_TYPE, nullptr));
+    GlobalMockObject::verify();
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// aclprofFinalize ends the session without aclprofStop; a start in a new session must not be
+// treated as a repeated invocation of the finalized one.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfFinalize_ClearsRepeatStartMarker)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(true));
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfFinalizePrecheck).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Analysis::Dvvp::ProfilerCommon::CommandHandleProfFinalize)
+        .stubs()
+        .will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Msprof::Engine::FlushAllModule).stubs();
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfAclFinalize).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER(&Analysis::Dvvp::Common::Platform::Platform::PlatformIsHelperHostSide).stubs().will(returnValue(false));
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfFinalize(ACL_API_TYPE));
+    GlobalMockObject::verify();
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// ProfAclFinalize failing after CommandHandleProfFinalize already stopped the reporters must not
+// leave the marker set, matching the ProfStop behavior after ProfConfigStop succeeds.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfFinalize_AclFinalizeFailure_ClearsRepeatStartMarker)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(true));
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfFinalizePrecheck).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Analysis::Dvvp::ProfilerCommon::CommandHandleProfFinalize)
+        .stubs()
+        .will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&Msprof::Engine::FlushAllModule).stubs();
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::ProfAclFinalize)
+        .stubs()
+        .will(returnValue((int32_t)ACL_ERROR_PROFILING_FAILURE));
+    MOCKER(&Analysis::Dvvp::Common::Platform::Platform::PlatformIsHelperHostSide).stubs().will(returnValue(false));
+    EXPECT_EQ(ACL_ERROR_PROFILING_FAILURE, Msprofiler::AclApi::ProfFinalize(ACL_API_TYPE));
+    GlobalMockObject::verify();
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// aclprofStop already stopped device tasks before StopReporters fails; a later start must still
+// run the start path instead of being treated as a repeated invocation.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfStop_StopReportersFailure_ClearsRepeatStartMarker)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(true));
+    MOCKER(&Analysis::Dvvp::ProfilerCommon::ProfConfigStop).stubs().will(returnValue((int32_t)ACL_SUCCESS));
+    MOCKER_CPP(&::Dvvp::Collect::Report::ProfReporterMgr::StopReporters)
+        .stubs()
+        .will(returnValue((int32_t)PROFILING_FAILED));
+    EXPECT_EQ(ACL_ERROR_PROFILING_FAILURE, Msprofiler::AclApi::ProfStop(ACL_API_TYPE, &config));
+    GlobalMockObject::verify();
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(2, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
+
+// After a successful start the marker must stay set: a repeated start with the same config has to
+// go through CheckConfigConsistency and must not enter the start path again.
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfStart_RepeatedAfterSuccessIsCheckedNotStarted)
+{
+    GlobalMockObject::verify();
+    g_profConfigStartCalls = 0;
+    ProfConfig config = MakeRepeatMarkerTestConfig();
+    ResetRepeatStartMarker(config);
+
+    MockStartPrecheckAndConfigStartOk();
+    EXPECT_EQ(ACL_SUCCESS, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::CheckConfigConsistency)
+        .stubs()
+        .will(returnValue((int32_t)ACL_ERROR_INVALID_PROFILING_CONFIG));
+    EXPECT_EQ(ACL_ERROR_INVALID_PROFILING_CONFIG, Msprofiler::AclApi::ProfStart(ACL_API_TYPE, &config));
+    EXPECT_EQ(1, g_profConfigStartCalls);
+    ResetRepeatStartMarker(config);
+}
