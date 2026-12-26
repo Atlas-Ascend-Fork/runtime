@@ -448,8 +448,8 @@ rtError_t StreamWithDqs::SetDqsSchedCfg(const rtDqsSchedCfg_t* const cfg)
 
 void StreamWithDqs::StreamLock()
 {
-    static thread_local uint8_t threadTag = 0U;
-    const uintptr_t curTag = reinterpret_cast<uintptr_t>(&threadTag);
+    static thread_local const uint8_t threadTag = 0U;
+    const uintptr_t curTag = static_cast<uintptr_t>(RtPtrToValue(&threadTag));
     if (streamLockOwner_.load(std::memory_order_relaxed) == curTag) {
         ++streamLockDepth_;
         return;
@@ -475,7 +475,7 @@ bool StreamWithDqs::IsSyncRecordTask(const TaskInfo& task) const
     return (task.type == TS_TASK_TYPE_DAVID_EVENT_RECORD) && (task.u.davidEventRecordTaskInfo.isSyncRecordTask != 0U);
 }
 
-TaskInfo* StreamWithDqs::GetSyncRecordTaskAt(const uint32_t taskPos) const
+TaskInfo* StreamWithDqs::GetSyncRecordTaskAt(uint32_t taskPos) const
 {
     TaskInfo* const task = GetTaskInfo(device_, static_cast<uint32_t>(streamId_), taskPos, false);
     if ((task != nullptr) && IsSyncRecordTask(*task)) {
@@ -615,7 +615,7 @@ rtError_t StreamWithDqs::SubmitRecordTask(int32_t timeout)
         streamId_, static_cast<uint32_t>(procError));
 
     bool isCqeReceived = false;
-    rtError_t error = WaitSyncRecordCqe(this, recordId, timeout, isCqeReceived);
+    const rtError_t error = WaitSyncRecordCqe(this, recordId, timeout, isCqeReceived);
     if (error != RT_ERROR_NONE) {
         StreamSyncLock();
         if (error == RT_ERROR_STREAM_SYNC_TIMEOUT) {

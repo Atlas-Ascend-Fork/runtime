@@ -9,8 +9,6 @@
  */
 
 #include "stream_david.hpp"
-#include <algorithm>
-#include <iterator>
 #include "stream_sqcq_manage.hpp"
 #include "runtime.hpp"
 #include "thread_local_container.hpp"
@@ -327,22 +325,29 @@ uint32_t GetModelGroupSyncRecordOffset(
         TS_TASK_TYPE_MODEL_EXECUTE, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_DAVID_EVENT_RECORD};
     const Device* const dev = stm->Device_();
     const bool isSerial = dev->GetDevProperties().modelScheduleSoftware;
-    const tsTaskType_t* const groupBegin = isSerial ? serialGroup : normalGroup;
-    const tsTaskType_t* const groupRecord = isSerial ? std::end(serialGroup) - 1 : std::end(normalGroup) - 1;
-    const tsTaskType_t* const faultType = std::find(groupBegin, groupRecord, faultTask->type);
-    if (faultType == groupRecord) {
+    const tsTaskType_t* const group = isSerial ? serialGroup : normalGroup;
+    const uint32_t groupSize = isSerial ? static_cast<uint32_t>(sizeof(serialGroup) / sizeof(serialGroup[0])) :
+                                          static_cast<uint32_t>(sizeof(normalGroup) / sizeof(normalGroup[0]));
+    uint32_t faultIdx = groupSize;
+    for (uint32_t i = 0U; (i + 1U) < groupSize; ++i) {
+        if (group[i] == faultTask->type) {
+            faultIdx = i;
+            break;
+        }
+    }
+    if (faultIdx == groupSize) {
         return 0U;
     }
 
     // Only check the remaining tasks of the current model group to avoid crossing a group without a sync record.
     const uint32_t streamId = static_cast<uint32_t>(stm->Id_());
-    for (const tsTaskType_t* next = faultType + 1; next <= groupRecord; ++next) {
-        const uint32_t step = static_cast<uint32_t>(next - faultType);
+    for (uint32_t nextIdx = faultIdx + 1U; nextIdx < groupSize; ++nextIdx) {
+        const uint32_t step = nextIdx - faultIdx;
         const TaskInfo* const task = GetTaskInfo(dev, streamId, (sqHead + step) % sqDepth, true);
-        if ((task == nullptr) || (task->type != *next)) {
+        if ((task == nullptr) || (task->type != group[nextIdx])) {
             return 0U;
         }
-        if ((next == groupRecord) && stm->IsSyncRecordTask(*task) &&
+        if (((nextIdx + 1U) == groupSize) && stm->IsSyncRecordTask(*task) &&
             ((recordId == nullptr) || ((task->id == recordId->taskPos) && (task->taskSn == recordId->taskSn) &&
                                        (task->flipNum == recordId->taskFlipNum)))) {
             return step + 1U;

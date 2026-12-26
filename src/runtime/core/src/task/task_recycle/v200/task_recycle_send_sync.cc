@@ -268,6 +268,7 @@ static rtError_t SyncRecordProcCqReport(
         return isCleanup ? RT_ERROR_NONE : RT_ERROR_STREAM_SYNC_TIMEOUT;
     } else if (isCleanup) {
         irqWait = RT_REPORT_WITHOUT_TIMEOUT;
+    } else {
     }
     CqWaitInfo cqWaitInfo = {};
     SetSyncCqWaitInfo(cqWaitInfo, stm, static_cast<uint16_t>(recordId.taskSn), recordId.taskSn >> UINT16_BIT_NUM);
