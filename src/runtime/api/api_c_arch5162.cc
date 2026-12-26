@@ -10,12 +10,27 @@
 #include "api.hpp"
 #include "api_c.h"
 #include "api_global_err.h"
+#include "enum_desc.hpp"
+#include "inner.hpp"
+#include "rt_external_stars.h"
 
 using namespace cce::runtime;
 
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+VISIBILITY_DEFAULT
+rtError_t rtGeneralCtrl(uintptr_t* ctrl, uint32_t num, uint32_t type)
+{
+    if (type != RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG) {
+        RT_LOG(
+            RT_LOG_ERROR, "Unsupported control type=%s, supported type=%s.", GeneralCtrlValueToString(type).c_str(),
+            GeneralCtrlValueToString(RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG).c_str());
+        return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+    }
+    return rtGeneralCtrlInner(ctrl, num, type);
+}
+
 VISIBILITY_DEFAULT
 rtError_t rtGetDevice(int32_t* devId)
 {

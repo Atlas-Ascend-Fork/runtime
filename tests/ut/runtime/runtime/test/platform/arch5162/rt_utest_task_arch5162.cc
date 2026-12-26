@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "common/enum_log.hpp"
+#include <cstddef>
 #include <string>
 #include <cstring>
 #include "gtest/gtest.h"
@@ -635,6 +636,75 @@ TEST_F(Arch5162TaskTest, ConstructSqeForMemcpyAsyncTask)
     EXPECT_EQ(sqe.phSqe.header.type, RT_STARS_SQE_TYPE_PLACE_HOLDER);
     delete stream;
     delete device;
+}
+
+TEST_F(Arch5162TaskTest, IndirectD2DUsesSlotAddressesAndUint32Size)
+{
+    static_assert(sizeof(RtMemCpyAsyncSqe) == 48U, "Memcpy SQE payload must occupy 48 bytes");
+    static_assert(sizeof(RtStarsPhSqe) == 64U, "Placeholder SQE must occupy 64 bytes");
+    static_assert(sizeof(rtStarsSqe_t) == 64U, "STARS SQE must occupy 64 bytes");
+    static_assert(offsetof(RtMemCpyAsyncSqe, size) == 16U, "Unexpected memcpy size offset");
+    static_assert(offsetof(RtMemCpyAsyncSqe, pid) == 20U, "Unexpected memcpy PID offset");
+    static_assert(offsetof(RtMemCpyAsyncSqe, res2) == 24U, "Unexpected memcpy reserved field offset");
+    RawDevice device(0);
+    TaskFactory taskFactory(&device);
+    device.taskFactory_ = &taskFactory;
+    Model model;
+    Stream stream(&device, 0);
+    stream.SetModel(&model);
+    alignas(8) uint64_t slots[] = {0x8000U, 0x9000U};
+    TaskInfo task = {};
+    task.stream = &stream;
+    MOCKER(SetTaskTag).stubs();
+    MOCKER(PrintSqe).stubs();
+    MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&task));
+    MOCKER_CPP(&TaskFactory::Recycle).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(&device, &RawDevice::SubmitTask).stubs().will(returnValue(RT_ERROR_NONE));
+    uint64_t realSize = 0U;
+    rtStarsSqe_t sqe = {};
+    constexpr uint64_t maxCopySize = static_cast<uint64_t>(UINT32_MAX) - 1U;
+    constexpr uint64_t counts[] = {maxCopySize};
+    for (const uint64_t count : counts) {
+        ASSERT_EQ(
+            MemcopyAsync(&slots[1], count, &slots[0], count, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, &stream, &realSize),
+            RT_ERROR_NONE);
+        EXPECT_EQ(realSize, count);
+        EXPECT_EQ(task.u.memcpyAsyncTaskInfo.copyKind, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+        EXPECT_EQ(task.u.memcpyAsyncTaskInfo.copyType, RT_MEMCPY_ADDR_D2D_SDMA);
+        ConstructSqeForMemcpyAsyncTask(&task, &sqe, TaskSqeInfo{0ULL, 0ULL});
+        EXPECT_EQ(sqe.phSqe.header.u.sqeSubType, RT_SQE_SUBTYPE_MEMORY_COPY_ADDR);
+        const auto& payload = sqe.phSqe.u.memcpyAsyncWithoutSdmaInfo;
+        EXPECT_EQ(payload.src, RtPtrToValue(&slots[0]));
+        EXPECT_EQ(payload.dest, RtPtrToValue(&slots[1]));
+        EXPECT_EQ(payload.size, count);
+        for (const auto word : payload.res2) {
+            EXPECT_EQ(word, 0U);
+        }
+    }
+
+    constexpr uint64_t directCounts[] = {maxCopySize, 8U};
+    for (const uint64_t count : directCounts) {
+        ASSERT_EQ(
+            MemcpyAsyncTaskInitV3(&task, RT_MEMCPY_DEVICE_TO_DEVICE, slots, slots + 1, count, nullptr, nullptr),
+            RT_ERROR_NONE);
+        ConstructSqeForMemcpyAsyncTask(&task, &sqe, TaskSqeInfo{0ULL, 0ULL});
+        EXPECT_EQ(sqe.phSqe.header.u.sqeSubType, RT_SQE_SUBTYPE_MEMORY_COPY);
+        EXPECT_EQ(sqe.phSqe.u.memcpyAsyncWithoutSdmaInfo.src, RtPtrToValue(&slots[0]));
+        EXPECT_EQ(sqe.phSqe.u.memcpyAsyncWithoutSdmaInfo.dest, RtPtrToValue(&slots[1]));
+        EXPECT_EQ(sqe.phSqe.u.memcpyAsyncWithoutSdmaInfo.size, count);
+        EXPECT_EQ(sqe.phSqe.u.memcpyAsyncWithoutSdmaInfo.res2[0], 0U);
+    }
+    constexpr uint64_t rejectedCounts[] = {UINT32_MAX, static_cast<uint64_t>(UINT32_MAX) + 1U};
+    for (const uint64_t count : rejectedCounts) {
+        EXPECT_EQ(
+            MemcopyAsync(&slots[1], count, &slots[0], count, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, &stream, &realSize),
+            RT_ERROR_INVALID_VALUE);
+    }
+    ASSERT_EQ(task.type, TS_TASK_TYPE_MEMCPY);
+    PfnTaskUnInit taskUnInitFunc = g_taskFuncArrays[CHIP_5162A].taskUnInitFunc[task.type];
+    ASSERT_NE(taskUnInitFunc, nullptr);
+    taskUnInitFunc(&task);
+    device.taskFactory_ = nullptr;
 }
 
 TEST_F(Arch5162TaskTest, NeedUpdateMemcpyTaskInfoForSnapshot)

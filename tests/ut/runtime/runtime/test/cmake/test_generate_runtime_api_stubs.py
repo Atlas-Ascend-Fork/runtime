@@ -276,7 +276,6 @@ RUNTIME_API_STUB(rtNoop)
                 "rtFreeHost": "EXPORT",
                 "rtFunctionRegister": "EXPORT",
                 "rtFusionLaunch": "EXPORT",
-                "rtGeneralCtrl": "EXPORT",
                 "rtGetBinaryDeviceBaseAddr": "EXPORT",
                 "rtGetC2cCtrlAddr": "EXPORT",
                 "rtGetDevMsg": "EXPORT",
@@ -333,7 +332,6 @@ RUNTIME_API_STUB(rtNoop)
                 "rtMemQueueQueryInfo": "EXPORT",
                 "rtMemQueueReset": "EXPORT",
                 "rtMemcpyAsyncPtr": "EXPORT",
-                "rtMemcpyAsyncWithCfg": "EXPORT",
                 "rtMemcpyEx": "EXPORT",
                 "rtMemset": "EXPORT",
                 "rtMetadataRegister": "EXPORT",
@@ -350,7 +348,6 @@ RUNTIME_API_STUB(rtNoop)
                 "rtSetStreamSqLock": "EXPORT",
                 "rtSetStreamSqUnlock": "EXPORT",
                 "rtSetTSDevice": "EXPORT",
-                "rtSetTaskTag": "EXPORT",
                 "rtStreamSetMode": "EXPORT",
                 "rtTaskBuild": "EXPORT",
                 "rtsCtxGetFloatOverflowAddr": "EXPORT",
@@ -370,11 +367,11 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 691)
-        self.assertEqual(len(set(catalog) - set(names)), 121)
+        self.assertEqual(len(names), 688)
+        self.assertEqual(len(set(catalog) - set(names)), 124)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            687,
+            684,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -393,6 +390,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtDatadumpInfoLoadWithFlag",
             "rtDevVA2PA",
             "rtEventRecord",
+            "rtGeneralCtrl",
             "rtGetDeviceInfo",
             "rtGetEventID",
             "rtGetNotifyID",
@@ -407,6 +405,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtLabelSet",
             "rtLabelSwitchByIndex",
             "rtMemcpy",
+            "rtMemcpyAsyncWithCfg",
             "rtModelCreate",
             "rtModelLoadComplete",
             "rtModelUnbindStream",
@@ -419,6 +418,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtProfilingCommandHandle",
             "rtSetDevice",
             "rtSetModelName",
+            "rtSetTaskTag",
             "rtStarsTaskLaunch",
             "rtStarsTaskLaunchWithFlag",
             "rtStreamActive",
@@ -432,7 +432,8 @@ RUNTIME_API_STUB(rtNoop)
             "rtCheckArchCompatibility",
             "rtCtxGetOverflowAddr",
             "rtFreeHost",
-            "rtGeneralCtrl",
+            "rtDeviceGetStreamPriorityRange",
+            "rtGetAvailEventNum",
             "rtKernelFusionEnd",
             "rtKernelFusionStart",
             "rtModelGetHcclStream",
@@ -440,7 +441,6 @@ RUNTIME_API_STUB(rtNoop)
             "rtSetStreamSqLock",
             "rtSetStreamSqUnlock",
             "rtSetTSDevice",
-            "rtSetTaskTag",
             "rtsCtxGetFloatOverflowAddr",
             "rtsDeviceGetInfo",
             "rtsMallocHost",
@@ -458,7 +458,6 @@ RUNTIME_API_STUB(rtNoop)
             "rtMemGetInfo",
             "rtMemQueueQuery",
             "rtMemcpyAsyncPtr",
-            "rtMemcpyAsyncWithCfg",
             "rtMemcpyAsyncWithCfgV2",
             "rtMemcpyEx",
             "rtModelBindQueue",

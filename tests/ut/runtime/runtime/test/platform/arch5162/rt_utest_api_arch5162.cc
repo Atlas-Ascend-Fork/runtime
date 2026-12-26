@@ -9,6 +9,7 @@
  */
 #include "gtest/gtest.h"
 #include "runtime/rt.h"
+#include "runtime/rt_external_stars.h"
 #include "api_impl.hpp"
 #include "api_error.hpp"
 #include "aicpu_dfx.hpp"
@@ -16,6 +17,17 @@
 #include "snapshot_socket.hpp"
 
 using namespace cce::runtime;
+
+TEST(Arch5162ApiTest, GeneralCtrlOnlyDispatchesMemcpyAsyncCfg)
+{
+    uintptr_t inputs[7] = {};
+    inputs[4] = RT_MEMCPY_ADDR_DEVICE_TO_DEVICE;
+    // Zero count exercises the configured memcpy entry without creating a context.
+    EXPECT_EQ(rtGeneralCtrl(inputs, 7U, RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG), RT_ERROR_NONE);
+    EXPECT_EQ(rtGeneralCtrl(inputs, 6U, RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(rtGeneralCtrl(nullptr, 7U, RT_GNL_CTRL_TYPE_MEMCPY_ASYNC_CFG), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(rtGeneralCtrl(inputs, 7U, RT_GNL_CTRL_TYPE_REDUCE_ASYNC_CFG), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
 
 TEST(Arch5162ApiTest, AdcProfilerInternalProviders_NotSupport)
 {

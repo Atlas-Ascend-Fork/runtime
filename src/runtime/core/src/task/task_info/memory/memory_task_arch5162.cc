@@ -9,6 +9,7 @@
  */
 
 #include "common/enum_log.hpp"
+#include "enum_desc.hpp"
 #include "task/task_base.hpp"
 #include "runtime/base.h"
 #include "memory_task.h"
@@ -100,17 +101,21 @@ rtError_t MemcpyAsyncTaskInitV3(
     const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, const bool isGraphDynamicUpdate)
 {
     UNUSED(isGraphDynamicUpdate);
+    COND_RETURN_ERROR_MSG_INNER(
+        cpySize >= UINT32_MAX, RT_ERROR_INVALID_VALUE,
+        "Memcpy size=%" PRIu64 " bytes must be less than %" PRIu32 " bytes.", cpySize, UINT32_MAX);
     rtError_t error = MemcpyAsyncTaskCommonInit(taskInfo);
     ERROR_RETURN(error, "MemcpyAsyncTaskCommonInit V3 failed, retCode=%#x.", error);
 
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
-    UNUSED(cpyType);
-    memcpyAsyncTaskInfo->copyKind = RT_MEMCPY_DEVICE_TO_DEVICE;
-    memcpyAsyncTaskInfo->copyType = RT_MEMCPY_DIR_D2D_SDMA;
+    const bool isIndirect = (cpyType == RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+    memcpyAsyncTaskInfo->copyKind = isIndirect ? RT_MEMCPY_ADDR_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_DEVICE;
+    memcpyAsyncTaskInfo->copyType = isIndirect ? RT_MEMCPY_ADDR_D2D_SDMA : RT_MEMCPY_DIR_D2D_SDMA;
     RT_LOG(
         RT_LOG_INFO, "Set memcpy type, kind=" RT_ENUM_LOG_FORMAT("%u") ", direct=" RT_ENUM_LOG_FORMAT("%u") ".",
-        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(memcpyAsyncTaskInfo->copyKind), "MEMCPY_DEVICE_TO_DEVICE"),
-        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(memcpyAsyncTaskInfo->copyType), "MEMCPY_DIR_D2D_SDMA"));
+        RT_ENUM_LOG_VALUE(
+            memcpyAsyncTaskInfo->copyKind, isIndirect ? "MEMCPY_ADDR_DEVICE_TO_DEVICE" : "MEMCPY_DEVICE_TO_DEVICE"),
+        RT_ENUM_LOG_VALUE(memcpyAsyncTaskInfo->copyType, isIndirect ? "MEMCPY_ADDR_D2D_SDMA" : "MEMCPY_DIR_D2D_SDMA"));
     memcpyAsyncTaskInfo->size = cpySize;
     if (cfgInfo != nullptr) {
         memcpyAsyncTaskInfo->qos = cfgInfo->qos;
@@ -459,18 +464,22 @@ static void ConstructPlaceHolderSqe(TaskInfo* const taskInfo, rtStarsSqe_t* cons
     sqe->header.wrCqe = stream->GetStarsWrCqeFlag();
     sqe->header.rtStreamId = static_cast<uint16_t>(stream->Id_());
     sqe->header.taskId = taskInfo->id;
-    sqe->header.u.sqeSubType = RT_SQE_SUBTYPE_MEMORY_COPY;
     sqe->header.preP = RT_STARS_SQE_INT_DIR_TO_TSCPU;
     sqe->header.postP = RT_STARS_SQE_INT_DIR_NO;
 
-    sqe->u.memcpyAsyncWithoutSdmaInfo.src = RtPtrToValue(memcpyAsyncTaskInfo->src);
-    sqe->u.memcpyAsyncWithoutSdmaInfo.dest = RtPtrToValue(memcpyAsyncTaskInfo->destPtr);
-    sqe->u.memcpyAsyncWithoutSdmaInfo.size = memcpyAsyncTaskInfo->size;
-    sqe->u.memcpyAsyncWithoutSdmaInfo.pid = static_cast<uint32_t>(drvDeviceGetBareTgid());
+    const uint64_t src = RtPtrToValue(memcpyAsyncTaskInfo->src);
+    const uint64_t dst = RtPtrToValue(memcpyAsyncTaskInfo->destPtr);
+    const uint64_t size = memcpyAsyncTaskInfo->size;
+    const uint32_t pid = static_cast<uint32_t>(drvDeviceGetBareTgid());
+    // For indirect copies, src and dst are the addresses of the two uint64_t slots.
+    const bool isIndirect = (memcpyAsyncTaskInfo->copyKind == RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+    sqe->header.u.sqeSubType = isIndirect ? RT_SQE_SUBTYPE_MEMORY_COPY_ADDR : RT_SQE_SUBTYPE_MEMORY_COPY;
+    sqe->u.memcpyAsyncWithoutSdmaInfo = {src, dst, static_cast<uint32_t>(size), pid, {}};
     PrintSqe(command, "MemCopyAsyncByPlaceHolder");
     RT_LOG(
-        RT_LOG_INFO, "ConstructSqe, size_=%" PRIu64 " bytes, pid=%u.", memcpyAsyncTaskInfo->size,
-        sqe->u.memcpyAsyncWithoutSdmaInfo.pid);
+        RT_LOG_INFO, "Memcpy SQE, kind=%s, subtype=%s(%u), size=%" PRIu64 " bytes, pid=%u.",
+        MemcpyKindToStr(static_cast<rtMemcpyKind_t>(memcpyAsyncTaskInfo->copyKind)),
+        isIndirect ? "MEMORY_COPY_ADDR" : "MEMORY_COPY", static_cast<uint32_t>(sqe->header.u.sqeSubType), size, pid);
 }
 
 void ConstructSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo)
