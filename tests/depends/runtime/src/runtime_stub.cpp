@@ -35,6 +35,7 @@
 #include "acl_stub.h"
 #include "acl_rt_device_dispatch.h"
 #include "acl_rt_event_dispatch.h"
+#include "acl_rt_kernel_dispatch.h"
 #include "acl_rt_memory_dispatch.h"
 #include "acl_rt_stream_dispatch.h"
 #include "acl_rt_soc_dispatch.h"
@@ -1625,6 +1626,12 @@ rtError_t aclStub::rtsGetThreadLastTaskId(uint32_t* taskId)
 {
     (void)taskId;
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtGetThreadLastTaskId(uint32_t* const taskId)
+{
+    (void)taskId;
+    return ACL_SUCCESS;
 }
 
 rtError_t aclStub::rtsStreamGetId(rtStream_t stm, int32_t* streamId)
@@ -3630,6 +3637,11 @@ aclError AclMemcpy2dAsync(
 {
     return MockFunctionTest::aclStubInstance().aclrtMemcpy2dAsync(
         dst, dpitch, src, spitch, width, height, aclKind, executionKind, stream);
+}
+
+aclError AclGetThreadLastTaskId(uint32_t* const taskId)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetThreadLastTaskId(taskId);
 }
 
 aclError AclGetAvailEventNum(uint32_t* const eventCount)

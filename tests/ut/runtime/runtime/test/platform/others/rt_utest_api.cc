@@ -22,15 +22,19 @@
 #include "acl/acl_api_error.hpp"
 #include "acl_rt_device_dispatch.h"
 #include "acl_rt_event_dispatch.h"
+#include "acl_rt_kernel_dispatch.h"
 #include "acl_rt_memory_dispatch.h"
 #include "acl_rt_stream_dispatch.h"
 #include "base_info.hpp"
 #include "dev_info_manage.h"
+#include "error_message_manage.hpp"
+#include "inner_thread_local.hpp"
 #include "acl_rt_soc_dispatch.h"
 #include "platform_manager_v2.h"
 #include "soc_info.h"
 #include <atomic>
 #include <cerrno>
+#include <thread>
 #include "task.hpp"
 
 namespace {
@@ -8573,10 +8577,77 @@ TEST_F(ApiTest, get_taskid_streamid)
 
 TEST_F(ApiTest, rts_api_get_taskid)
 {
-    uint32_t taskid;
+    uint32_t taskId = 0U;
+    EXPECT_EQ(rtsGetThreadLastTaskId(&taskId), RT_ERROR_NONE);
+    EXPECT_EQ(rtsGetThreadLastTaskId(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
 
-    rtError_t error = rtsGetThreadLastTaskId(&taskid);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+TEST_F(ApiTest, acl_get_thread_last_task_id_no_instance)
+{
+    uint32_t taskId = 123U;
+    MOCKER(AclApi::Instance).expects(once()).will(returnValue(static_cast<AclApi*>(nullptr)));
+    EXPECT_EQ(cce::runtime::AclGetThreadLastTaskId(&taskId), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_EQ(taskId, 123U);
+}
+
+TEST_F(ApiTest, acl_get_thread_last_task_id_null)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::GetThreadLastTaskId).expects(never());
+
+    EXPECT_EQ(aclApi->GetThreadLastTaskId(nullptr), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(cce::runtime::AclGetThreadLastTaskId(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_get_thread_last_task_id_error_mapping)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t taskId = 123U;
+    MOCKER_CPP_VIRTUAL(target, &Api::GetThreadLastTaskId)
+        .expects(once())
+        .with(eq(&taskId))
+        .will(returnValue(RT_ERROR_CONTEXT_NULL));
+    constexpr const char_t* const apiName = "aclrtGetThreadLastTaskId";
+    MOCKER(ErrorMessageUtils::FuncErrorReason).expects(once()).with(eq(RT_ERROR_CONTEXT_NULL), smirror(apiName));
+
+    EXPECT_EQ(cce::runtime::AclGetThreadLastTaskId(&taskId), ACL_ERROR_RT_CONTEXT_NULL);
+    EXPECT_EQ(taskId, 123U);
+}
+
+TEST_F(ApiTest, acl_get_thread_last_task_id_thread_local)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    const uint32_t savedTaskId = InnerThreadLocalContainer::GetLastTaskId();
+    InnerThreadLocalContainer::SetLastTaskId(101U);
+    std::thread worker([] {
+        AclApi* const workerApi = AclApi::Instance();
+        ASSERT_NE(workerApi, nullptr);
+        uint32_t taskId = 0U;
+        EXPECT_EQ(workerApi->GetThreadLastTaskId(&taskId), RT_ERROR_NONE);
+        EXPECT_EQ(taskId, UINT32_MAX);
+        InnerThreadLocalContainer::SetLastTaskId(0x80000001U);
+        EXPECT_EQ(cce::runtime::AclGetThreadLastTaskId(&taskId), ACL_SUCCESS);
+        EXPECT_EQ(taskId, 0x80000001U);
+    });
+    worker.join();
+
+    uint32_t taskId = 0U;
+    EXPECT_EQ(aclApi->GetThreadLastTaskId(&taskId), RT_ERROR_NONE);
+    EXPECT_EQ(taskId, 101U);
+    taskId = 0U;
+    EXPECT_EQ(cce::runtime::AclGetThreadLastTaskId(&taskId), ACL_SUCCESS);
+    EXPECT_EQ(taskId, 101U);
+    taskId = 0U;
+    EXPECT_EQ(rtsGetThreadLastTaskId(&taskId), RT_ERROR_NONE);
+    EXPECT_EQ(taskId, 101U);
+    InnerThreadLocalContainer::SetLastTaskId(savedTaskId);
 }
 
 TEST_F(ApiTest, rtGetOpTimeOutInterval)

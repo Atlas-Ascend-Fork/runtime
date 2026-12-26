@@ -215,6 +215,14 @@ rtError_t AclApiErrorDecorator::DevFree(void* const devPtr)
     return error;
 }
 
+rtError_t AclApiErrorDecorator::GetThreadLastTaskId(uint32_t* const taskId)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        taskId, RT_ERROR_INVALID_VALUE, "Obtaining the ID of the last task delivered by the current thread");
+
+    return impl_->GetThreadLastTaskId(taskId);
+}
+
 rtError_t AclApiErrorDecorator::DeviceSynchronize(const int32_t timeout)
 {
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(

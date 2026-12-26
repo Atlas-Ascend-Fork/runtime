@@ -120,6 +120,7 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_arch5162.cpp
     ${RUNTIME_UT_ARCH5162_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE}
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp

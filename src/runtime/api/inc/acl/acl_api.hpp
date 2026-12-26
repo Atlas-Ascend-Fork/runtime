@@ -48,6 +48,7 @@ public:
     virtual rtError_t GetAvailEventNum(uint32_t* const eventCount) = 0;
     virtual rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) = 0;
     virtual rtError_t GetFreeStreamNum(uint32_t* const streamCount) = 0;
+    virtual rtError_t GetThreadLastTaskId(uint32_t* const taskId) = 0;
     virtual rtError_t DevMalloc(
         void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
         uint16_t moduleId) = 0;

@@ -2265,6 +2265,7 @@ add_executable(runtime_utest_api_others
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc

@@ -40,6 +40,7 @@ public:
     rtError_t GetAvailEventNum(uint32_t* const eventCount) override;
     rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) override;
     rtError_t GetFreeStreamNum(uint32_t* const streamCount) override;
+    rtError_t GetThreadLastTaskId(uint32_t* const taskId) override;
     rtError_t DevMalloc(
         void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const uint64_t alignedSize,
         const rtMemType_t type, const uint16_t moduleId) override;

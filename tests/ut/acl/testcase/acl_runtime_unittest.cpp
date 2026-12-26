@@ -6646,17 +6646,30 @@ TEST_F(UTEST_ACL_Runtime, aclrtHostMemMapCapabilities_failed)
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetThreadLastTaskId_succ)
 {
-    uint32_t taskId = 0;
-    auto ret = aclrtGetThreadLastTaskId(&taskId);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    uint32_t taskId = 0U;
+    constexpr uint32_t kTaskId = 0x80000001U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetThreadLastTaskId(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetThreadLastTaskId(&taskId))
+        .WillOnce(DoAll(SetArgPointee<0>(kTaskId), Return(ACL_SUCCESS)));
+    EXPECT_EQ(aclrtGetThreadLastTaskId(&taskId), ACL_SUCCESS);
+    EXPECT_EQ(taskId, kTaskId);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtGetThreadLastTaskId_null)
+{
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetThreadLastTaskId(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetThreadLastTaskId(_)).Times(0);
+    EXPECT_EQ(aclrtGetThreadLastTaskId(nullptr), ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetThreadLastTaskId_failed)
 {
-    uint32_t taskId = 0;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetThreadLastTaskId(_)).WillOnce(Return(ACL_ERROR_RT_FAILURE));
-    auto ret = aclrtGetThreadLastTaskId(&taskId);
-    EXPECT_EQ(ret, ACL_ERROR_RT_FAILURE);
+    uint32_t taskId = 123U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetThreadLastTaskId(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetThreadLastTaskId(&taskId))
+        .WillOnce(Return(ACL_ERROR_RT_FAILURE));
+    EXPECT_EQ(aclrtGetThreadLastTaskId(&taskId), ACL_ERROR_RT_FAILURE);
+    EXPECT_EQ(taskId, 123U);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetThreadLastTaskIdAndStreamId_capture_shadow_stream_succ)

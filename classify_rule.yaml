@@ -20,6 +20,7 @@ acl:
       # ACL UT mocks these entry points. Runtime UT covers their implementations in rts_common.
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
@@ -33,6 +34,7 @@ acl:
       - include/external/acl/acl_platform.h
       - src/acl/aclrt_impl/acl_rt_device_dispatch.h
       - src/acl/aclrt_impl/acl_rt_event_dispatch.h
+      - src/acl/aclrt_impl/acl_rt_kernel_dispatch.h
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.h
   llt:
     ut_check: true
@@ -46,6 +48,7 @@ rts_common:
       - src/runtime
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp

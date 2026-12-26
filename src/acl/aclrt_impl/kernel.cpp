@@ -24,6 +24,7 @@
 #include "common/prof_reporter.h"
 #include "common/resource_statistics.h"
 #include "utils/data_type_utils.h"
+#include "acl_rt_kernel_dispatch.h"
 namespace {
 static const std::map<aclDataType, rtRandomNumDataType> kMapDataType = {
     {ACL_INT32, RT_RANDOM_NUM_DATATYPE_INT32},   {ACL_INT64, RT_RANDOM_NUM_DATATYPE_INT64},
@@ -441,7 +442,7 @@ aclError aclrtGetThreadLastTaskIdImpl(uint32_t* taskId)
     ACL_PROFILING_REG(acl::AclProfType::AclrtGetThreadLastTaskId);
     ACL_LOG_DEBUG("start to execute aclrtGetThreadLastTaskId");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(taskId);
-    ACL_REQUIRES_RTS_OK(rtsGetThreadLastTaskId(taskId));
+    ACL_REQUIRES_OK(cce::runtime::AclGetThreadLastTaskId(taskId));
     return ACL_SUCCESS;
 }
 
