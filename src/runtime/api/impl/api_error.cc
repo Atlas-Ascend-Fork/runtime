@@ -2167,6 +2167,7 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
     const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
+    UNUSED(captureArgs);
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dst, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(src, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
     ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(cnt, "Asynchronous memory copy");
@@ -2217,7 +2218,6 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
          (kind == RT_MEMCPY_DEFAULT) ? RT_MEMCPY_KIND_DEFAULT : static_cast<rtMemcpyKind>(kind)},
         nullptr,
         0U};
-    MemcpyCaptureArgs* const effectiveCaptureArgs = (captureArgs == nullptr) ? &localCaptureArgs : captureArgs;
     if ((kind == RT_MEMCPY_HOST_TO_DEVICE_EX) || (kind == RT_MEMCPY_DEVICE_TO_HOST_EX)) {
         if (runMode == RT_RUN_MODE_ONLINE) {
             error = MemcpyAsyncCheckExLocation(checkKind, kind, src, dst);
@@ -2279,7 +2279,7 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
             "Retry the copy after capture ends");
     } else {
         error = impl_->MemcpyAsync(
-            dst, destMax, src, cnt, copyKind, stm, cfgInfo, addrCfg, checkKind, nullptr, effectiveCaptureArgs);
+            dst, destMax, src, cnt, copyKind, stm, cfgInfo, addrCfg, checkKind, nullptr, &localCaptureArgs);
     }
 
     COND_RETURN_ERROR(

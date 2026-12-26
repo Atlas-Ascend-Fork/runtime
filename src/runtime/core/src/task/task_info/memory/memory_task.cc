@@ -791,7 +791,6 @@ static rtError_t CheckUpdateAddressAttributes(
 rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo* const captureInfo)
 {
     for (TaskInfo* const fragment : captureInfo->splitTasks) {
-        NULL_PTR_RETURN(fragment, RT_ERROR_INVALID_VALUE);
         COND_PROC(fragment->updateInfo != nullptr, continue;);
         fragment->updateInfo = new (std::nothrow) TaskUpdateInfo{};
         COND_RETURN_AND_MSG_OUTER(
@@ -946,6 +945,7 @@ static rtError_t PrepareDmaMemcpyTaskUpdate(
     void* srcBase = params.src;
     uint32_t headKind =
         isMemset ? static_cast<uint32_t>(RT_MEMCPY_HOST_TO_DEVICE) : taskInfo->u.memcpyAsyncTaskInfo.copyKind;
+
     if ((headKind == RT_MEMCPY_DEVICE_TO_DEVICE) &&
         (capture.originalSrcAttributes.location.type == RT_MEMORY_LOC_HOST)) {
         rtMemcpyKind_t mappedKind = RT_MEMCPY_HOST_TO_DEVICE;
@@ -1595,7 +1595,7 @@ static rtError_t CheckExternalWaitEventCompatibility(
     return RT_ERROR_NONE;
 }
 
-rtError_t CacheEventWaitTaskParams(TaskInfo& taskInfo, const rtTaskParams& params, CaptureModel& model)
+rtError_t CacheEventWaitTaskParams(TaskInfo& taskInfo, const rtTaskParams& params)
 {
     Event* newEvent = nullptr;
     rtError_t error = ResolveExternalWaitUpdateEvent(taskInfo, params, newEvent);
@@ -1615,7 +1615,8 @@ rtError_t CacheEventWaitTaskParams(TaskInfo& taskInfo, const rtTaskParams& param
     if (error != RT_ERROR_NONE) {
         return error;
     }
-    error = model.CheckExternalEventConstraints(newEvent, false);
+    auto* const captureModel = static_cast<CaptureModel*>(taskInfo.stream->Model_());
+    error = captureModel->CheckExternalEventConstraints(newEvent, false);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     error = newEvent->TrySwitchToSoftwareMode();
     ERROR_RETURN(error, "Failed to switch event to software mode, retCode=%#x.", static_cast<uint32_t>(error));

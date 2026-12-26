@@ -1516,10 +1516,10 @@ rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(
     updateItem.hasParams = true;
     updateItem.enabledUpdate =
         HasPendingTaskEnabledUpdate(taskInfo) ? TaskEnabledUpdate::ENABLE : TaskEnabledUpdate::NONE;
-    updateItem.u.hostInfo.params = taskUpdate->latestParams.u.hostUpdateParams;
+    updateItem.u.hostInfo = taskUpdate->latestParams.u.hostUpdateParams;
     TaskInfo temporaryTask = *taskInfo;
-    temporaryTask.u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.params.fn;
-    temporaryTask.u.callbackLaunchTask.fnData = updateItem.u.hostInfo.params.userData;
+    temporaryTask.u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.fn;
+    temporaryTask.u.callbackLaunchTask.fnData = updateItem.u.hostInfo.userData;
     rtError_t error = UpdateSqeBufferAndInitCopyBuffer(&temporaryTask, updateItem.hostSqeBuffer);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     error = AppendTaskUpdateCopy(taskInfo, updateItem.hostSqeBuffer.get(), dsts, srcs, sizes);

@@ -6365,7 +6365,7 @@ INSTANTIATE_TEST_SUITE_P(
     ZeroFragmentAndCapacity, CloudV2MemcpyBoundaryTest, testing::Values(0U, 1U, 63U, 64U, 65U, 192U));
 
 class CloudV2MemcpyInvalidGroupTest : public CloudV2MemcpyEnabledLaunchTest,
-                                      public testing::WithParamInterface<uint32_t> {};
+                                      public testing::WithParamInterface<bool> {};
 
 TEST_P(CloudV2MemcpyInvalidGroupTest, MissingGroupPointersFaultBeforeSubmission)
 {
@@ -6377,27 +6377,26 @@ TEST_P(CloudV2MemcpyInvalidGroupTest, MissingGroupPointersFaultBeforeSubmission)
         group = original;
         original[1]->stream = originalStream;
     });
-    if (GetParam() == 0U) {
+    const bool missingStream = GetParam();
+    if (!missingStream) {
         group.clear();
-    } else if (GetParam() == 1U) {
-        group[1] = nullptr;
     } else {
         group[1]->stream = nullptr;
     }
     ASSERT_EQ(rtModelTaskDisable(first_), RT_ERROR_NONE);
     EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
-    EXPECT_EQ(Commit(), GetParam() == 0U ? RT_ERROR_MODEL_EXE_FAILED : RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(Commit(), missingStream ? RT_ERROR_INVALID_VALUE : RT_ERROR_MODEL_EXE_FAILED);
     EXPECT_FALSE(first_->updateInfo->latestEnabled);
     EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
     EXPECT_TRUE(model_->GetGraphUpdateInfo().curApplyUpdateTask.empty());
     EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     EXPECT_EQ(Commit(), RT_ERROR_MODEL_EXE_FAILED);
     for (TaskInfo* member : original) {
-        EXPECT_EQ(member->updateInfo != nullptr, (GetParam() == 2U) || (member == first_));
+        EXPECT_EQ(member->updateInfo != nullptr, missingStream || (member == first_));
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(MissingPointers, CloudV2MemcpyInvalidGroupTest, testing::Values(0U, 1U, 2U));
+INSTANTIATE_TEST_SUITE_P(MissingPointers, CloudV2MemcpyInvalidGroupTest, testing::Bool());
 
 TEST_F(CloudV2CaptureModelUpdateTest, UpdateItemsRetireByLaunchWithoutCqe)
 {

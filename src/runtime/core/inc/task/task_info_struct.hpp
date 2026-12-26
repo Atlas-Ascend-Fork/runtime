@@ -58,8 +58,8 @@ struct MemcpyCaptureInfo {
         rtMemsetTaskParams originalMemsetParams;
     };
     rtPtrAttributes_t originalDstAttributes;
-    std::vector<TaskInfo*> splitTasks;
     rtPtrAttributes_t originalSrcAttributes;
+    std::vector<TaskInfo*> splitTasks;
     uint64_t singleMaxSize;
     bool capturedUb = false;
     std::shared_ptr<void> pendingMemsetSource;
@@ -192,10 +192,6 @@ struct KernelTaskUpdateItemInfo {
     rtDim3 blockDim;
 };
 
-struct HostFuncTaskUpdateInfo {
-    rtHostTaskParams params;
-};
-
 enum class TaskEnabledUpdate : uint8_t { DISABLE = 0U, ENABLE = 1U, NONE = 0xFFU };
 
 struct TaskUpdateItem {
@@ -208,7 +204,7 @@ struct TaskUpdateItem {
         KernelTaskUpdateItemInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
         EventWaitUpdateInfo eventWaitInfo;
-        HostFuncTaskUpdateInfo hostInfo;
+        rtHostTaskParams hostInfo;
         rtMemsetTaskParams memsetParams;
     } u;
 };

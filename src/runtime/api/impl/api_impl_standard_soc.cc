@@ -1465,7 +1465,7 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
             error = CacheMemcpyTaskParams(taskInfo, params);
             break;
         case RT_TASK_EVENT_WAIT:
-            error = CacheEventWaitTaskParams(*taskInfo, *params, *captureModel);
+            error = CacheEventWaitTaskParams(*taskInfo, *params);
             break;
         case RT_TASK_EVENT_RESET:
         default:

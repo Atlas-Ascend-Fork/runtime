@@ -306,8 +306,8 @@ TEST_F(CloudV2HostFuncUpdateTest, EndGraphReclaimsCompletedUpdateAndKeepsFutureP
     const auto& queue = task_.updateInfo->updateQueue;
     ASSERT_EQ(queue.size(), 1U);
     EXPECT_EQ(queue.front().launchNo, 2U);
-    EXPECT_EQ(queue.front().u.hostInfo.params.fn, OriginalCallback);
-    EXPECT_EQ(queue.front().u.hostInfo.params.userData, &nextResult);
+    EXPECT_EQ(queue.front().u.hostInfo.fn, OriginalCallback);
+    EXPECT_EQ(queue.front().u.hostInfo.userData, &nextResult);
 }
 
 TEST_F(CloudV2HostFuncUpdateTest, DisabledReplaysDeferParamsAndEnablePublishesLatestSqe)
