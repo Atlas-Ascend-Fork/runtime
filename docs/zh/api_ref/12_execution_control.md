@@ -552,25 +552,25 @@ aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout)
 ### 产品支持情况
 
 <!-- npu="960" id84560 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id84560 -->
 <!-- npu="950" id1884 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1884 -->
 <!-- npu="A3" id1885 -->
-- Atlas A3系列产品：不支持
+- Atlas A3系列产品：支持
 <!-- end id1885 -->
 <!-- npu="910b" id1886 -->
-- Atlas A2系列产品：不支持
+- Atlas A2系列产品：支持
 <!-- end id1886 -->
 <!-- npu="310b" id1887 -->
-- Atlas 200I/500 A2推理产品：不支持
+- Atlas 200I/500 A2推理产品：支持
 <!-- end id1887 -->
 <!-- npu="310p" id1888 -->
-- Atlas推理系列产品：不支持
+- Atlas推理系列产品：支持
 <!-- end id1888 -->
 <!-- npu="910" id1889 -->
-- Atlas训练系列产品：不支持
+- Atlas训练系列产品：支持
 <!-- end id1889 -->
 <!-- npu="IPV350" id1890 -->
 - IPV350：不支持
