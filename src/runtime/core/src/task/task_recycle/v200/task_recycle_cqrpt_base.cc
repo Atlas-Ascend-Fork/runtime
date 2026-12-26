@@ -315,7 +315,9 @@ static void SaveCurrCtxForRecycleThread(Device* const dev, uint32_t streamId)
 {
     Stream* stm = nullptr;
     (void)dev->GetStreamSqCqManage()->GetStreamById(streamId, &stm);
-    if ((stm != nullptr) && (stm->IsSeparateSendAndRecycle())) {
+    if ((stm != nullptr) &&
+        (stm->IsSeparateSendAndRecycle() ||
+         (stm->IsSoftwareSqEnable() && dev->CheckFeatureSupport(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE)))) {
         Runtime::Instance()->SetInternalThreadContext(stm->Context_());
     }
 
