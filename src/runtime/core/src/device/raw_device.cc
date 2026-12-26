@@ -1267,7 +1267,8 @@ static rtError_t EnableAiCoreTaskSyncCheckOnDevice(const Device* const dev)
 
 rtError_t RawDevice::InitAiCoreTaskSyncCheck()
 {
-    if (!CheckFeatureSupport(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)) {
+    if (!IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START) ||
+        !CheckFeatureSupport(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)) {
         RT_LOG(RT_LOG_INFO, "Current device does not support AI Core task synchronization match check.");
         return RT_ERROR_NONE;
     }

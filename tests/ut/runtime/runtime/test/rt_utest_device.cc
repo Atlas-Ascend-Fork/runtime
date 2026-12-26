@@ -177,9 +177,24 @@ TEST_F(DeviceTest, InitDevInfoProcFuncCachesRegisteredTable)
     EXPECT_EQ(device.GetCachedDevInfoProcFunc().memProcFunc.memCopySync, &MemCopySyncCallbackStub);
 }
 
+TEST_F(AiCoreTaskSyncCheckDeviceTest, PlatformFeatureUnsupportedSkipsTsFeatureEnvironmentAndDriver)
+{
+    RawDevice device(0U);
+    ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_DAVID, device.featureSet_), RT_ERROR_NONE);
+    ASSERT_FALSE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
+    MOCKER_CPP_VIRTUAL(device, &RawDevice::CheckFeatureSupport).expects(never());
+    MOCKER(mmGetEnv).expects(never());
+    MOCKER(halTsdrvCtl).expects(never());
+
+    EXPECT_EQ(device.InitAiCoreTaskSyncCheck(), RT_ERROR_NONE);
+    EXPECT_FALSE(device.IsAiCoreTaskSyncCheckEnabled());
+}
+
 TEST_F(AiCoreTaskSyncCheckDeviceTest, FeatureUnsupportedSkipsEnvironmentAndDriver)
 {
     RawDevice device(0U);
+    ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_CLOUD_V6, device.featureSet_), RT_ERROR_NONE);
+    ASSERT_TRUE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
     MOCKER_CPP_VIRTUAL(device, &RawDevice::CheckFeatureSupport)
         .expects(once())
         .with(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)
@@ -194,6 +209,8 @@ TEST_F(AiCoreTaskSyncCheckDeviceTest, FeatureUnsupportedSkipsEnvironmentAndDrive
 TEST_F(AiCoreTaskSyncCheckDeviceTest, DisabledEnvironmentSkipsDriver)
 {
     RawDevice device(0U);
+    ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_CLOUD_V6, device.featureSet_), RT_ERROR_NONE);
+    ASSERT_TRUE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
     MOCKER_CPP_VIRTUAL(device, &RawDevice::CheckFeatureSupport)
         .expects(once())
         .with(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)
@@ -208,6 +225,8 @@ TEST_F(AiCoreTaskSyncCheckDeviceTest, DisabledEnvironmentSkipsDriver)
 TEST_F(AiCoreTaskSyncCheckDeviceTest, EnabledEnvironmentEnablesDeviceCheck)
 {
     RawDevice device(0U);
+    ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_CLOUD_V6, device.featureSet_), RT_ERROR_NONE);
+    ASSERT_TRUE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
     MOCKER_CPP_VIRTUAL(device, &RawDevice::CheckFeatureSupport)
         .expects(once())
         .with(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)
@@ -222,6 +241,8 @@ TEST_F(AiCoreTaskSyncCheckDeviceTest, EnabledEnvironmentEnablesDeviceCheck)
 TEST_F(AiCoreTaskSyncCheckDeviceTest, DriverFailureKeepsDeviceCheckDisabled)
 {
     RawDevice device(0U);
+    ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_CLOUD_V6, device.featureSet_), RT_ERROR_NONE);
+    ASSERT_TRUE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
     MOCKER_CPP_VIRTUAL(device, &RawDevice::CheckFeatureSupport)
         .expects(once())
         .with(TS_FEATURE_AICORE_SYNC_MATCH_CHECK)
