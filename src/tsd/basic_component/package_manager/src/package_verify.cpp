@@ -14,6 +14,8 @@
 #include <fstream>
 #include "mmpa/mmpa_api.h"
 #include "tsd_log.h"
+#include <cinttypes>
+
 #include "tsd_scope_guard.h"
 #include "weak_ascend_hal.h"
 #include "tsd_util_func.h"
@@ -192,8 +194,8 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
     const int64_t fileLen = ftell(fp);
     if (fileLen <= static_cast<int64_t>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN)) {
         TSD_ERROR(
-            "[CMSCBB_VERIFY] file length invalid. path[%s], len[%lld bytes], expect > %lld bytes", srcPath.c_str(),
-            static_cast<long long>(fileLen), static_cast<long long>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN));
+            "[CMSCBB_VERIFY] file length invalid. path[%s], len[%" PRId64 " bytes], expect > %" PRId64 " bytes",
+            srcPath.c_str(), fileLen, static_cast<int64_t>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN));
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
     rewind(fp);

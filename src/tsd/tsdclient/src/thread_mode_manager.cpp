@@ -9,6 +9,7 @@
  */
 
 #include "inc/thread_mode_manager.h"
+#include <array>
 #include <cinttypes>
 #include "common/enum_name.h"
 #include "driver/ascend_hal.h"
@@ -75,7 +76,7 @@ TSD_StatusT ThreadModeManager::Open(const uint32_t rankSize)
         }
         return TSD_CLT_OPEN_FAILED;
     }
-    (void)OpenTfSo(vfId_);
+    (void)OpenTfSo(static_cast<uint32_t>(vfId_));
     const TSD_StatusT startAicpuRet = StartCallAICPU();
     if (startAicpuRet != TSD_OK) {
         TSD_ERROR(
@@ -419,7 +420,7 @@ TSD_StatusT ThreadModeManager::ProcessOpenSubProc(ProcOpenArgs* openArgs)
     }
 
     std::vector<std::string> extParamList;
-    char_t* argv[SUB_PROC_PARAM_LIST_MAX_COUNT + 1] = {nullptr};
+    std::array<char_t*, SUB_PROC_PARAM_LIST_MAX_COUNT + 1> argv = {};
     std::string extParamInfo;
     for (uint64_t index = 0; index < openArgs->extParamCnt; index++) {
         extParamList.emplace_back(openArgs->extParamList[index].paramInfo, openArgs->extParamList[index].paramLen);
@@ -531,9 +532,9 @@ TSD_StatusT ThreadModeManager::GetSubProcListStatus(ProcStatusParam* pidInfo, co
 
     TSD_RUN_INFO(
         "[ThreadModeManager] enter into GetSubProcListStatus, arrayLen:%u, procType:%u", arrayLen,
-        static_cast<uint32_t>(pidInfo[0].procType));
-    if (pidInfo[0].procType == TSD_SUB_PROC_ADPROF) {
-        pidInfo[0].curStat = SUB_PROCESS_STATUS_NORMAL;
+        static_cast<uint32_t>(pidInfo->procType));
+    if (pidInfo->procType == TSD_SUB_PROC_ADPROF) {
+        pidInfo->curStat = SUB_PROCESS_STATUS_NORMAL;
     }
 
     return TSD_OK;

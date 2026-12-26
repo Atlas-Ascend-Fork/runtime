@@ -77,8 +77,7 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
 {
     const std::string conFile = GetHostFilePath(COMMON_SINK_PKG_CONFIG_DIR, COMMON_SINK_PKG_CONFIG_NAME);
     if (access(conFile.c_str(), R_OK) != 0) {
-        TSD_INFO(
-            "Config file is not accessible, file:%s, errno=%d, reason=%s", conFile.c_str(), errno, strerror(errno));
+        TSD_INFO("Config file is not accessible, file:%s, reason=%s", conFile.c_str(), SafeStrerror().c_str());
         return TSD_OK;
     }
 
@@ -90,7 +89,7 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
 
     std::ifstream inFile(conFile);
     if (!inFile) {
-        TSD_ERROR("open file:%s failed, errno=%d, strerror=%s", conFile.c_str(), errno, strerror(errno));
+        TSD_ERROR("open file:%s failed, reason=%s", conFile.c_str(), SafeStrerror().c_str());
         return TSD_START_FAIL;
     }
     const ScopeGuard fileGuard([&inFile]() { inFile.close(); });
@@ -98,10 +97,9 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
     std::string inputLine;
     size_t itCnt = 0;
     while (getline(inFile, inputLine) && itCnt < MAX_CONFIG_NUM) {
-        std::string packageName;
         const size_t pos = inputLine.find(PACKAGE_CONFIG_NAME);
         if (pos != std::string::npos) {
-            packageName = inputLine.substr(pos + PACKAGE_CONFIG_NAME.size());
+            std::string packageName = inputLine.substr(pos + PACKAGE_CONFIG_NAME.size());
             Trim(packageName);
             if (packageName.empty()) {
                 TSD_ERROR("valid package name is empty, read line:%s", inputLine.c_str());

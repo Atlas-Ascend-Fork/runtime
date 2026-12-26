@@ -183,6 +183,16 @@ TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_OpenFileFailed_ReturnsS
     EXPECT_EQ(ret, TSD_START_FAIL);
 }
 
+TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_ConfigNotAccessible_ReturnsOk)
+{
+    MOCKER(access).stubs().will(returnValue(-1));
+    PackageProcessConfig* pkgConf = PackageProcessConfig::GetInstance();
+    MOCKER_CPP(&PackageProcessConfig::GetHostFilePath).stubs().will(returnValue(configFile_));
+    auto ret = pkgConf->ParseConfigDataFromFile("Ascend");
+    EXPECT_EQ(ret, TSD_OK);
+    EXPECT_FALSE(pkgConf->finishParse_);
+}
+
 TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_HostConfigStoreRejects_ReturnsStartFail)
 {
     MOCKER(access).stubs().will(returnValue(0));
